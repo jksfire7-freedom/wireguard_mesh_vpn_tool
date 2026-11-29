@@ -1,4 +1,4 @@
-[README.md](https://github.com/user-attachments/files/35539388/README.md)
+[README.md](https://github.com/user-attachments/files/35564844/README.md)
 # WG-Mesh VPN
 
 Windows 11용 WireGuard 메시 VPN. **하나의 프로그램(`main.py` / `WGMeshVPN.exe`)** 에서
@@ -89,9 +89,13 @@ TLS 를 끄면 ID/암호가 평문(HTTP)으로 전송되므로 운영 환경에�
 | **Exit Node 자동 선택** | 연결 시 Gateway 들의 Ping 을 측정해 가장 빠른 노드를 사용 (목록에서 고를 필요 없음). Ping 이 모두 실패해도 첫 Gateway 로 연결 |
 | **Failover** | Exit Node 와 핸드셰이크가 끊기면 남은 Gateway 를 Ping 순으로 시도해 터널을 재구성. Kill Switch 사용 중이면 허용 목록도 갱신. 정상 핸드셰이크가 확인되면 실패 이력 초기화, 후보가 없으면 기존처럼 연결 종료(Kill Switch 유지) |
 
-- 자동 선택/Failover 는 Exit Node 사용을 켠 경우에만 선택 가능하며, 연결 중에는 변경할 수 없습니다.
+| **서브넷 경로 자동 선택** | 같은 서브넷(예: 192.168.1.0/24)을 광고하는 Gateway 가 여러 대이면 연결 시 Ping 이 가장 낮은 한 대만 그 서브넷의 담당으로 정하고, 나머지 피어의 AllowedIPs 에서는 해당 서브넷을 뺌. 끄면 서버가 알려준 대로 모두 등록되어 WireGuard 가 마지막 피어로만 처리하므로 경로가 불확실. Exit Node 사용 여부와 무관 |
+
+- 'Exit Node 자동 선택'은 Exit Node 사용을 켠 경우에만, Failover 는 Exit Node 사용 **또는** 서브넷 경로 자동 선택 중 하나를 켠 경우에만 선택할 수 있으며, 연결 중에는 변경할 수 없습니다.
+- Failover 를 서브넷 경로 자동 선택과 함께 켜면, 선택된 서브넷 담당 Gateway 가 무응답일 때 같은 서브넷을 광고하는 다음 Gateway 로 터널을 다시 구성합니다. 대체 후보가 없으면 현재 경로를 유지하고(반복 시도 없음), 해당 Gateway 가 정상 핸드셰이크를 되찾으면 다시 후보가 됩니다. Exit Node 가 장애로 바뀔 때는 그 Gateway 가 담당하던 서브넷도 함께 다시 선출합니다.
+- 선택 기준은 연결 시점(및 Failover 시점)의 Ping 이며, 연결 중 지연시간 변화에 따라 주기적으로 다시 고르지는 않습니다. 서로 다른 크기의 겹치는 서브넷(예: /16 과 /24)은 WireGuard 의 최장 접두사 일치에 맡기고, 완전히 같은 서브넷만 조정합니다.
 - Ping 은 ICMP 기반이라 응답하지 않는 Gateway 는 후순위로만 밀리고 후보에서 제외되지는 않습니다.
-- Failover 는 터널을 다시 만드는 방식이라 전환 중 수 초간 통신이 끊깁니다. 서브넷 라우팅 경로 자동 선택은 포함되지 않습니다.
+- Failover 는 터널을 다시 만드는 방식이라 전환 중 수 초간 통신이 끊깁니다.
 - 서버 주소 / ID / 암호 → **목록 · Ping 새로고침** → (Exit Node 사용 시) Gateway 노드 선택 → 연결.
 - 서버 주소·ID 는 기억하지만 **암호는 저장하지 않습니다.**
 - 외부 서버가 자체 서명 인증서를 쓰면 그 인증서를 `coord_ca.pem` 이름으로 exe 옆 폴더에 두세요(인증서 검증 비활성화 옵션 없음).
@@ -102,6 +106,21 @@ TLS 를 끄면 ID/암호가 평문(HTTP)으로 전송되므로 운영 환경에�
   `disconnect_vpn(unexpected=True)` 가 자동 호출되고 Kill Switch 방화벽은 **유지**됩니다.
   재연결 / **Kill Switch 해제** 버튼 / 프로그램 종료 시 복구되며, 비정상 종료 후 재실행 시에도 자동 복구됩니다.
 
+## 3-1. v11 추가 기능
+
+| 요청 | 동작 |
+|---|---|
+| 노드 이름 검색 | 'VPN 연결 및 노드 목록' 탭 표 위의 **노드 검색** 입력란(+ `검색` / `전체 보기` 버튼). 노드 이름·MagicDNS 도메인에 검색어가 포함된 행만 표시(대소문자 무시), `검색 결과 N건 / 전체 M건` 표시. 정렬·새로고침·Ping 갱신 후에도 유지되며 숨겨진 행의 선택은 해제됩니다. |
+| RDP 차단 규칙 해제 | 프로그램 시작 시 Windows 방화벽(로컬 규칙)에서 **TCP/UDP 3389 를 10.0.0.0/8 로 차단하는 규칙**을 *삭제하지 않고 비활성화*합니다. 대상이 "모든 주소"인 광범위한 규칙, 그룹 정책(GPO) 규칙은 건드리지 않고 로그에 표시합니다. 비활성화한 규칙은 종료 시(또는 비정상 종료 후 재실행 시) 다시 활성화합니다. |
+| 계정 백업 / 복원 | '코디네이션 서버 설정' → '계정 관리'의 **계정 백업 / 계정 복원** 버튼. 형식은 **JSON**(UTF-8, 버전 필드 포함). 복원 시 SQLite 파일을 열지 않고 데이터만 항목별 검증 후 입력하므로 더 안전하고 확장하기 쉽습니다. 기본 파일명 `WGMeshVPN_YYYYMMDD_HHMMSS.json`, 기본 저장 폴더는 **바탕 화면(Desktop)**, 폴더/파일명은 대화상자에서 변경(백업/복원 모두 Windows 기본 폴더·파일 창 사용). **SHA-256**: 파일 내부에 기록된 본문 SHA-256 을 다시 계산해 비교하며(백업은 JSON 파일 하나만 생성, 이전 버전이 만든 `.sha256` 파일이 있으면 그것도 비교), 불일치/형식 오류면 오류 메시지를 띄우고 아무것도 변경하지 않은 채 복귀합니다. 복원 방식은 교체/병합 선택. 작업 중에는 진행률 대화상자가 뜨고 **창의 모든 컨트롤이 비활성화**됩니다. |
+| 실행 파일 속성 | `version_info.txt` → 파일 설명 `WireGuard Mesh VPN Tool`, 파일/제품 버전 `11.0.0.0`, 제품 이름 `WGMeshVPN`, 저작권 `K.S Ju`, 언어 한국어(0x0412). `WGMeshVPN.spec` 의 `version=` 로 적용되며 값은 `app_info.py` 와 일치해야 합니다(테스트가 검사). |
+| 프로그램 업데이트 | 메인 윈도우의 "노드 및 네트워크 상태" 제목과 같은 줄 우측 끝에 있는 주황색 **프로그램 업데이트** 버튼 → GitHub API(`jksfire7-freedom/wireguard_mesh_vpn_tool` 의 latest release) 조회. 새 버전이 없으면 "현재 버전이 최신 버전입니다!" 표시. 있으면 저장 폴더를 고르고 다운로드하며, 릴리스에 SHA-256 정보가 있으면 검증합니다. **내려받은 파일을 자동 실행하지 않습니다**(직접 확인 후 교체). |
+| 창 닫기 → 트레이 | 창을 닫으면 종료되지 않고 트레이로 최소화되며 안내 메시지를 표시합니다. 트레이 아이콘 우클릭 → **프로그램 종료** → 초기화 안내 확인(아니오: 복귀) → "사용자 계정 정보들을 백업하시겠습니까?" (예: '계정 백업' 버튼으로 포커스 이동, 아니오: 종료). |
+| 종료 시 정리 | 코디네이션 서버 중지 → VPN/Kill Switch/QoS/NAT/IP 포워딩/방화벽 기본 정책 복구 → `WGMesh_*` 방화벽 규칙 삭제 → RDP 규칙 재활성화 → 레지스트리(QSettings) 삭제 → `C:\ProgramData\WGMeshVPN` 전체 삭제. 일부 실패하면 목록을 알려줍니다. Windows 로그오프/재부팅으로 인한 종료 시에는 설정만 원복하고 데이터는 삭제하지 않습니다. |
+
+> ⚠ 요청 7-2 에 따라 `ProgramData\WGMeshVPN` 안의 **계정 DB(`coordination.db`)와 `coord_ca.pem` 도 함께 삭제**됩니다. 계정을 남기려면 종료 전 '계정 백업'을 하세요. 계정 DB 만 보존하려면 `app_cleanup.py` 의 `KEEP_ON_EXIT` 를 수정합니다.
+> 이 프로그램은 Windows 환경 변수를 설정하지 않으므로 복원할 환경 변수는 없습니다. 백업 파일에는 암호 **해시**가 들어 있으니 안전하게 보관하세요(SHA-256 은 손상 검출용이며 위조 방지(인증)가 아닙니다).
+
 ## 4. 파일 구성
 | 파일 | 역할 |
 |---|---|
@@ -109,4 +128,27 @@ TLS 를 끄면 ID/암호가 평문(HTTP)으로 전송되므로 운영 환경에�
 | `server_tab.py` | **코디네이션 서버 설정 탭 GUI** |
 | `server_engine.py` | 서버 엔진(설정·계정 DB·HTTP(S) API·릴레이·방화벽·인증서 생성) |
 | `coordination_client.py` | 클라이언트 → 서버 HTTP(S) 통신 |
-| `network_engine.py` | WireGuard/방화벽/Kill Switch/MagicDNS/STUN |
+| `network_engine.py` | WireGuard/방화벽/Kill Switch/MagicDNS/STUN, RDP 규칙 해제/원복, 종료 시 원복(`cleanup_all`) |
+| `account_backup.py`, `account_backup_ui.py` | 계정 백업/복원(JSON+SHA-256) / 폴더·파일명·진행률 UI |
+| `updater.py`, `app_info.py` | GitHub 릴리스 업데이트 / 버전·저장소 정보(단일 출처) |
+| `app_cleanup.py`, `version_info.txt` | 종료 시 데이터 삭제 / 실행 파일 속성 |
+
+## 테스트
+`tests/` 폴더에 자동 테스트가 들어 있습니다. 프로젝트 루트에서 실행하세요.
+
+```
+python tests/run_all.py            # 전체 실행 (GUI 테스트는 offscreen 모드, 약 2분)
+python tests/test_engine.py        # 개별 실행도 가능
+```
+
+| 파일 | 대상 |
+|---|---|
+| `test_engine.py`, `test_engine_policy.py` | 서버 엔진(계정/인증/잠금/TLS/릴레이), 계정별 사용 기한·대역폭 정책 |
+| `test_e2e_gui.py` | 클라이언트 GUI ↔ 실제 코디네이션 서버 연동, Kill Switch, 시간 제한 |
+| `test_e2e_tab.py` | 서버 설정 탭(계정 추가/기한·대역폭/차단) + 클라이언트 연동 |
+| `test_e2e_exit.py`, `test_e2e_subnet.py` | Exit Node 자동 선택 / Failover, 서브넷 경로 자동 선택 |
+| `test_e2e_table.py`, `test_e2e_srvsort.py` | 표의 컬럼 폭 맞춤·제목 클릭 정렬·ID 검색 |
+| `test_account_backup.py`, `test_updater.py`, `test_cleanup.py` | 백업/복원·변조 검출, 업데이트(가짜 서버), 방화벽 규칙 판정·정리·버전 정보 |
+| `test_e2e_features.py` | v11 GUI: 노드 검색, 백업/복원+컨트롤 비활성, 업데이트 버튼, 트레이/종료 흐름 |
+
+Windows 전용 기능(netsh 방화벽, WireGuard 서비스, QoS)은 테스트에서 가짜 객체로 대체합니다. 실제 Windows 에서의 동작은 별도로 확인해야 합니다.
