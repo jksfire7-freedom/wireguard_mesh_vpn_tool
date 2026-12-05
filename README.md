@@ -1,4 +1,4 @@
-[README.md](https://github.com/user-attachments/files/35901467/README.md)
+[README.md](https://github.com/user-attachments/files/35902892/README.md)
 # WG-Mesh VPN
 
 Windows 11용 WireGuard 메시 VPN. **하나의 프로그램(`main.py` / `WGMeshVPN.exe`)** 에서
@@ -167,6 +167,19 @@ WireGuard 코어(`wireguard.exe`/`wg.exe`, 프로토콜)는 **수정하지 않�
 - 서버를 거치는 교환은 코디네이션 서버가 켜져 있어야 합니다. 터널이 이미 맺어진 뒤 서버가 꺼지면 마지막 PSK 로 계속 동작하고, 갱신만 중단됩니다.
 - 서비스(WireGuardTunnel$wg-mesh0)가 재시작되면 서비스에 저장된 *최초* PSK 로 돌아가 다음 갱신(≤2분)까지 핸드셰이크가 실패할 수 있습니다.
 
+## 3-3. 서버 인증서 신뢰 (`coord_ca.pem` 복사 불필요)
+
+자체 서명 인증서를 쓰는 서버에 처음 접속하면(노드 목록 새로고침 / VPN 연결) **SHA-256 지문 확인 창**이 뜹니다.
+
+1. 서버 PC의 '코디네이션 서버' 탭에 표시된 **인증서 지문**과 창의 지문이 같은지 비교합니다(전화·메신저 등 서버와 별개 경로 권장).
+2. '예'를 누르면 지문이 `C:\ProgramData\WGMeshVPN\trusted_servers.json` 에 저장되고 자동으로 재시도합니다. 이후에는 같은 인증서만 조용히 허용됩니다.
+3. 신뢰 전에는 **ID/암호를 전송하지 않습니다.** 인증서가 바뀌면(서버 재생성 또는 중간자 공격 가능성) 이전 지문과 함께 경고가 표시됩니다.
+- 기존 방식(`coord_ca.pem` 복사)과 공인 CA 인증서(Let's Encrypt 등)도 그대로 동작합니다. 데이터 초기화 시 신뢰 목록도 삭제됩니다.
+- 한계: 처음 한 번의 지문 비교를 건너뛰고 '예'를 누르면 그 순간의 가로채기는 막을 수 없습니다(SSH known_hosts 방식과 동일).
+
+### 노드 목록의 '나' 행
+연결 중이면 목록에 내 노드가 `이름 ← 나`(굵게, 녹색)로 함께 표시됩니다. 표시 전용이라 선택·연결 대상이 아니며, 서버가 `/api/peers` 응답의 `self` 로 내 등록 정보를 알려주면 연결 전에도 표시됩니다.
+
 ## 4. 파일 구성
 | 파일 | 역할 |
 |---|---|
@@ -198,6 +211,7 @@ python tests/test_engine.py        # 개별 실행도 가능
 | `test_account_backup.py`, `test_updater.py`, `test_cleanup.py` | 백업/복원·변조 검출, 업데이트(가짜 서버), 방화벽 규칙 판정·정리·버전 정보 |
 | `test_e2e_layout.py` | 창 크기별(기본/확대/최소) 표 컬럼·설명 문구 잘림 방지, 스크롤 |
 | `test_admin_required.py` | Windows 11 이 아니거나 관리자 권한이 없으면 메시지(화면 중앙) → [확인] → 무조건 종료 |
+| `test_tls_trust.py`, `test_e2e_tls_self.py` | 인증서 지문 신뢰(TOFU)·변경 경고·신뢰 전 자격증명 미전송, GUI 신뢰 질문, '나' 행/`self` 응답 |
 | `test_pq_psk.py`, `test_e2e_pq.py`, `test_e2e_pq_connect.py` | 양자내성 PSK: 프로토콜·공격 시나리오, 서버 중계, 3노드 교환·갱신, `.conf`/`wg set` 주입, GUI 연결 흐름(선택/필수 모드) |
 | `test_e2e_firstnode.py` | 첫 노드(목록이 빈 상태)에서 Exit Node 수동 선택이 켜져 있어도 'Mesh 전용으로 연결' 질문 후 연결 |
 | `test_e2e_features.py` | v11 GUI: 노드 검색, 백업/복원+컨트롤 비활성, 업데이트 버튼, 트레이/종료 흐름 |
