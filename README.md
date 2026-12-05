@@ -1,4 +1,4 @@
-[README.md](https://github.com/user-attachments/files/35857795/README.md)
+[README.md](https://github.com/user-attachments/files/35901467/README.md)
 # WG-Mesh VPN
 
 Windows 11용 WireGuard 메시 VPN. **하나의 프로그램(`main.py` / `WGMeshVPN.exe`)** 에서
@@ -140,6 +140,8 @@ TLS 를 끄면 ID/암호가 평문(HTTP)으로 전송되므로 운영 환경에�
 ### 창 크기 대응
 기본 창 크기는 1280x900(화면이 작으면 화면에 맞게 축소)입니다. **최소 폭은 표 컬럼 제목이 잘리지 않는 폭으로 자동 계산**되어 그 이하로는 줄일 수 없습니다(화면보다 넓어지지는 않으며, 그 경우 스크롤). '코디네이션 서버 설정' 탭은 우측 작업 창 전체가 세로로 스크롤되지 않고(버튼이 항상 보임) 스크롤은 계정/피어 표와 서버 로그 안에서만 생기며, 좌측 설정 창은 내용이 다 보이는 폭 아래로 줄어들지 않습니다. 표는 창 폭에 맞춰 컬럼이 자동 조정되고, 창이 작아져 내용이 다 들어가지 않으면 'VPN 연결 설정'·'MagicDNS…' 탭과 '코디네이션 서버 설정' 탭 본문에 스크롤바가 나타나 잘리지 않고 모두 볼 수 있습니다(테스트: `test_e2e_layout.py`).
 
+**첫 노드 연결**: 서버에 접속 중인 다른 노드가 아직 없을 때 'Exit Node 사용(수동 선택)'이 켜져 있으면, 연결을 막지 않고 "Exit Node 없이 Mesh 전용으로 연결하시겠습니까?"를 묻습니다(예: 이 노드가 서버에 등록되어 다른 노드가 이 노드를 볼 수 있게 됨).
+
 ## 3-2. 양자내성 PSK (v11.1.0.0)
 
 **목적**: "선 수집 후 해독(HNDL)" 대비. WireGuard 핸드셰이크(Curve25519)는 양자컴퓨터로 풀릴 수 있으므로, **ML-KEM-768(FIPS 203, Kyber)** 로 만든 비밀을
@@ -197,6 +199,7 @@ python tests/test_engine.py        # 개별 실행도 가능
 | `test_e2e_layout.py` | 창 크기별(기본/확대/최소) 표 컬럼·설명 문구 잘림 방지, 스크롤 |
 | `test_admin_required.py` | Windows 11 이 아니거나 관리자 권한이 없으면 메시지(화면 중앙) → [확인] → 무조건 종료 |
 | `test_pq_psk.py`, `test_e2e_pq.py`, `test_e2e_pq_connect.py` | 양자내성 PSK: 프로토콜·공격 시나리오, 서버 중계, 3노드 교환·갱신, `.conf`/`wg set` 주입, GUI 연결 흐름(선택/필수 모드) |
+| `test_e2e_firstnode.py` | 첫 노드(목록이 빈 상태)에서 Exit Node 수동 선택이 켜져 있어도 'Mesh 전용으로 연결' 질문 후 연결 |
 | `test_e2e_features.py` | v11 GUI: 노드 검색, 백업/복원+컨트롤 비활성, 업데이트 버튼, 트레이/종료 흐름 |
 
 Windows 전용 기능(netsh 방화벽, WireGuard 서비스, QoS)은 테스트에서 가짜 객체로 대체합니다. 실제 Windows 에서의 동작은 별도로 확인해야 합니다.
